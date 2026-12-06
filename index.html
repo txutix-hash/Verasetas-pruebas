@@ -723,15 +723,10 @@ function monthBar(levels){return `<div class="monthbar" title="Frecuencia estaci
 function habLevels(id){return CAT_MONTHS.map((_,m)=>Math.max(0,...CAT_SPECIES.filter(s=>s.hab.includes(id)).map(s=>s.levels[m])))}
 function catalogGoMap(type,value){if(type==='pred'){selected=value;viewMode='mine';setTab('pred');return}if(value){forestFilter=value;setTab('flora');if(!forestData)loadForests();}else{setTab('flora');}}
 function vsSpeciesImage(taxon){
- const r=window.VSPhotoLibrary?.find(taxon);
- if(!r)return '<div class="vs-photo-pending">Fotografía pendiente · <a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search='+encodeURIComponent(taxon)+'">Buscar en Commons</a></div>';
- return `<figure class="vs-species-photo"><a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(r.file)}" alt="Fotografía orientativa de ${esc(taxon)}" onerror="this.hidden=true;this.closest('figure').querySelector('.vs-photo-unavailable').hidden=false"></a><p class="vs-photo-unavailable" hidden>No disponible. <a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">Abrir en Commons</a></p><figcaption>Imagen orientativa · <a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">Autor y licencia</a></figcaption></figure>`;
+ const safe=esc(taxon);
+ return `<figure class="vs-species-photo" data-taxon="${safe}"><a class="vs-photo-source" href="https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&amp;search=${encodeURIComponent(taxon)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="Fotografía orientativa de ${safe}" hidden></a><p class="vs-photo-unavailable">Buscando fotografía con licencia abierta…</p><figcaption>Imagen orientativa; nunca suficiente para identificar una especie para consumo.</figcaption></figure>`;
 }
-function vsCatalogPhoto(taxon){
- const r=window.VSPhotoLibrary?.find(taxon);
- if(!r)return '<p class="muted">Fotografía verificada pendiente.</p>';
- return `<figure class="vs-curated-photo"><a href="${esc(r.source||r.file)}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(r.file)}" alt="Fotografía orientativa de ${esc(taxon)}" style="max-width:100%;height:auto;border-radius:8px" onerror="this.hidden=true;this.closest('figure').querySelector('.vs-photo-unavailable').hidden=false"></a><p class="muted vs-photo-unavailable" hidden>Fotografía no disponible. Comprueba la conexión o abre la fuente original.</p><figcaption class="muted">Autor: ${esc(r.author)} · Licencia: ${esc(r.license)} · Fotografía orientativa, no válida para identificar comestibilidad.</figcaption></figure>`;
-}
+function vsCatalogPhoto(taxon){return vsSpeciesImage(taxon);}
 function renderCatalog(){
 const root=$('catalogScreen');if(!root)return;
 const months=`<div class="catalog-months" aria-label="Filtrar por mes"><button data-month="-1" class="${catalogMonth===-1?'active':''}">Todos</button>${CAT_MONTHS.map((m,i)=>`<button data-month="${i}" class="${catalogMonth===i?'active':''}">${m}</button>`).join('')}</div>`;
@@ -2224,4 +2219,4 @@ body.vs-full-map .mapbuttons{bottom:max(16px,env(safe-area-inset-bottom))}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('vs-full-map'))toggle(false);});
  document.getElementById('tabs').addEventListener('click',()=>toggle(false),true);
 })();
-</script><script>if(window.vsLeafletMap)document.getElementById("vsOfflineFallback").hidden=true;</script><script src="./catalog-photo-fallback.js" defer></script></body></html>
+</script><script>if(window.vsLeafletMap)document.getElementById("vsOfflineFallback").hidden=true;</script><script src="./catalog-photo-fallback.js" defer></script><script src="./species-photo-loader.js?v=20261206-1" defer></script></body></html>
