@@ -277,7 +277,7 @@ function dismissPanel(){
 desktopPanel.addEventListener?.('change',syncPanelToggle);
 syncPanelToggle();
 $('filters').onclick=openPanel;$('closePanel').onclick=dismissPanel;$('overlay').onclick=dismissPanel;document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!desktopPanel.matches)closePanel();$('layers').classList.add('hidden');$('detail').classList.add('hidden')}});$('userMenu').onclick=()=>{alert('VeraSetas v3.4 · Prototipo sin cuentas de usuario. Tus setales se guardan en este navegador. No compartimos tu posición.')} ;$('zoomIn').onclick=()=>map.zoomIn();$('zoomOut').onclick=()=>map.zoomOut();$('layersBtn').onclick=()=>$('layers').classList.toggle('hidden');$('closeLayers').onclick=()=>$('layers').classList.add('hidden');document.querySelectorAll('input[name=base]').forEach(x=>x.onchange=()=>{map.removeLayer(base);base=bases[x.value];base.addTo(map);base.bringToBack()});$('relief').onchange=e=>{if(e.target.checked)relief.addTo(map);else map.removeLayer(relief)};map.on('dragstart',()=>{following=false});
-function setTab(t){tab=t;setDesktopPanel(false);document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));$('locate').classList.toggle('hidden',!['pred','explore','climate','flora'].includes(t));$('layersBtn').classList.toggle('hidden',!['pred','explore','flora'].includes(t));$('layers').classList.add('hidden');$('detail').classList.add('hidden');renderPanel();renderMap();closePanel();setTimeout(()=>map.invalidateSize(),50)}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setTab(t){tab=t; $('mapOptions').hidden=true; $('mapOptionsToggle').setAttribute('aria-expanded','false');setDesktopPanel(false);document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));$('locate').classList.toggle('hidden',!['pred','explore','climate','flora'].includes(t));$('layersBtn').classList.toggle('hidden',!['pred','explore','flora'].includes(t));$('layers').classList.add('hidden');$('detail').classList.add('hidden');renderPanel();renderMap();closePanel();setTimeout(()=>map.invalidateSize(),50)}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 const weatherOnlyNote="La ficha de cada cuadrícula muestra la arena superficial y los registros de hierba turmera. Índice de favorabilidad pendiente de calibración.";
 function dayStr(i){let d=new Date();d.setDate(d.getDate()+i);return d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}function number(v){return v!==null&&v!==undefined&&Number.isFinite(+v)?Number(v).toFixed(1):'—'}function optSpecies(onlyFavorites=false,markedFavorites){
  const all=`<option value="all"${viewMode==='all'?' selected':''}>Todas las especies</option>`;
@@ -2164,4 +2164,19 @@ document.addEventListener('click',function(event){
 <script src="./outlook49.js" defer></script>
 <script src="./coverage50.js" defer></script>
 <script src="./station-map.js" defer></script>
+
+<style id="vs-compact-layout">
+/* Mantener el mapa disponible sin superponer controles al catálogo. */
+body.catalog-mode #workspace{visibility:hidden;pointer-events:none}
+body.catalog-mode #appHealth{display:none!important}
+header h1{font-size:19px} header h1 small{font-size:11px}
+.catalog-head h2{margin:0;font-size:19px}.catalog-head p{margin:5px 0}
+.catalog-tabs{gap:5px;margin:8px 0;flex-wrap:wrap}.catalog-tabs button{min-width:0;flex:1 1 auto;min-height:44px;padding:7px 10px}
+.catalog-months{margin:8px 0;gap:4px}.catalog-months button{min-height:44px}
+.spec-grid{gap:8px}.spec-card,.hab-card{padding:10px;border-radius:10px}.spec-card h3{margin:0 0 5px}.spec-card p{margin:6px 0;line-height:1.4}
+#mapOptionsToggle{font-size:12px;padding:6px 9px;min-height:44px}
+#panel .field{margin:8px 0}#panel .card{margin:6px 0;padding:10px}
+@media(min-width:761px){header{height:50px;padding:0 12px}nav{height:52px;padding:4px 8px;gap:5px}nav button{min-height:44px;padding:5px}#workspace{height:calc(100dvh - 102px);min-height:0}#catalogScreen{top:102px;padding:12px max(12px,calc((100vw - 1150px)/2))}}
+@media(max-width:760px){#catalogScreen{padding:10px max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left))}.catalog-tabs button{font-size:12px}.spec-head img{width:76px;height:76px}header h1 small{font-size:9px}}
+</style>
 </body></html>

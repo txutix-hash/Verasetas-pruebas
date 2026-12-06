@@ -1,6 +1,6 @@
 /* Caché de recursos públicos; no intercepta APIs, teselas ni datos personales. */
 const PREFIX='verasetas-static-'+self.registration.scope+'-';
-const CACHE=PREFIX+'beta50-consolidada-campo-14-catalogo';
+const CACHE=PREFIX+'beta50-consolidada-campo-15-compacta';
 const FILES=['index.html','private-backup.js','indicators.js','field-guide.js','field-notes.js','mfe-vera.js','ph-vera.js','detail37.js','sources42.js','rain43.js','rain45.js','rain46.js','ecology48.js','outlook49.js','coverage50.js','station-map.js','data/habitat-criadilla.json','data/mfe_vera.geojson','data/ph_vera.json'];
 const URLS=FILES.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(URLS.map(u=>new Request(u,{cache:'reload'}))))));
