@@ -1,16 +1,33 @@
-/* Caché de recursos públicos; no intercepta APIs, teselas ni datos personales. */
+/* VeraSetas: cache only assets present in this repository. Optional assets are never precached. */
 const PREFIX='verasetas-static-'+self.registration.scope+'-';
-const CACHE=PREFIX+'beta50-consolidada-campo-17';
-const FILES=['index.html','mapa-local.html','photo-library.js','private-backup.js','indicators.js','field-guide.js','field-notes.js','mfe-vera.js','ph-vera.js','detail37.js','sources42.js','rain43.js','rain45.js','rain46.js','ecology48.js','outlook49.js','coverage50.js','station-map.js','data/habitat-criadilla.json','data/mfe_vera.geojson','data/ph_vera.json'];
+const CACHE=PREFIX+'photos-cache-fix-2026-12';
+const FILES=['index.html','mapa-local.html','photo-library.js','mfe-vera.js','visualGrid.js','data/habitat-criadilla.json','data/mfe_vera.geojson'];
 const URLS=FILES.map(p=>new URL(p,self.registration.scope).href);
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(URLS.map(u=>new Request(u,{cache:'reload'}))))));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))));
+self.addEventListener('install',event=>event.waitUntil(
+  caches.open(CACHE).then(async cache=>{
+    // Installation must not fail because a single resource is temporarily unavailable.
+    await Promise.all(URLS.map(async url=>{
+      try {const response=await fetch(new Request(url,{cache:'reload'}));if(response.ok)await cache.put(url,response);}
+      catch(err){console.warn('VeraSetas: precache unavailable',url,err);}
+    }));
+    await self.skipWaiting();
+  })
+));
+self.addEventListener('activate',event=>event.waitUntil(
+  caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))
+  .then(()=>self.clients.claim())
+));
 self.addEventListener('fetch',event=>{
- const req=event.request;
- if(req.method!=='GET')return;
- const root=req.mode==='navigate'&&req.url===self.registration.scope;
- const url=root?URLS[0]:req.url;
- if(!URLS.includes(url))return;
- // Una versión activa conserva su conjunto coherente de recursos.
- event.respondWith(caches.open(CACHE).then(async c=>await c.match(url)||fetch(req)));
+  const req=event.request;
+  if(req.method!=='GET')return;
+  const root=req.mode==='navigate'&&req.url===self.registration.scope;
+  const url=root?URLS[0]:req.url;
+  if(!URLS.includes(url))return;
+  // Network-first for HTML and static code, cached fallback when offline.
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    try{const response=await fetch(root?new Request(url):req);if(response.ok){await cache.put(url,response.clone());return response;}}
+    catch(err){/* Offline: use cache if present. */}
+    return await cache.match(url)||Response.error();
+  })());
 });
