@@ -1,0 +1,2 @@
+# Campo 17
+Consolidación de campo-16 y mapa ampliado/fichas plegables. Mapa local SVG derivado del MFE25 incluido, sin teselas ni GPS, no apto para navegación. Biblioteca fotográfica vacía hasta obtener imágenes auténticas y licencia; no se descargaron imágenes (DNS). No se modifican datos privados ni motor predictivo. 32 archivos de pruebas JS y 32 bloques inline comprobados. Safari, batería, offline real y publicación pendientes. Subir los archivos a la raíz del repositorio de pruebas, no al principal. Guardar copia cifrada antes de actualizar.
