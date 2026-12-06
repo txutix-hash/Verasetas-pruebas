@@ -89,6 +89,40 @@ html,body{height:100%;overscroll-behavior:none}button,select,input{touch-action:
  #workspace.panel-collapsed #filters{display:block}
 }
 </style><script src="private-backup.js"></script><script src="indicators.js"></script><script src="field-guide.js"></script><script src="field-notes.js"></script>
+<script>
+/* Hipótesis ecológicas, no coeficientes predictivos ni identificación. */
+(function(root){
+const entries=[
+['Amanita muscaria','Matamoscas','Boletos de bosques compatibles','Acompañante tradicional','Tóxica'],
+['Clitopilus prunulus','Molinera','Boletos','Acompañante tradicional','No usar para identificar comestibilidad'],
+['Chalciporus piperatus','Boleto picante','Boletus edulis','Asociación candidata','No usar para identificar comestibilidad'],
+['Amanita rubescens','Amanita vinosa','Boletos de hábitat compatible','Hábitat compartido','Riesgo de confusión con especies tóxicas'],
+['Russula mustelina','Rúsula','Boletos de pinares de montaña','Hábitat compartido','Identificación especializada'],
+['Suillus luteus','Boleto anillado','Actividad fúngica en pinares','Indicador ambiental candidato','Identificación especializada'],
+['Suillus granulatus','Boleto granulado','Actividad fúngica en pinares','Indicador ambiental candidato','Identificación especializada'],
+['Laccaria laccata','Lacaria','Actividad fúngica forestal','Indicador ambiental candidato','Identificación especializada']
+].map(([scientific,name,target,type,warning])=>Object.freeze({scientific,name,target,type,warning,validatedLocally:false}));
+root.VSIndicators=Object.freeze(entries);
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+/* Guía educativa cualitativa; no diagnóstico ni puntuación predictiva. */
+(function(root){
+const entries=[
+['Arbolado','Reconoce los árboles dominantes y los ejemplares dispersos.','Robles, castaños, encinas y pinos pueden albergar comunidades micorrícicas distintas.','La presencia de un árbol no demuestra la presencia del hongo.'],
+['Umbrías y solanas','Compara la exposición al sol y la humedad del suelo.','Las laderas menos soleadas suelen conservar humedad durante más tiempo.','Depende de estación, cubierta vegetal y viento; no sustituye al MDT.'],
+['Hojarasca y musgo','Observa la cubierta superficial sin removerla.','Puede amortiguar la evaporación y las oscilaciones térmicas.','El musgo no demuestra humedad suficiente a profundidad.'],
+['Barrancos y drenaje','Distingue suelo húmedo de suelo encharcado.','El relieve modifica el reparto del agua.','La acumulación de agua no siempre favorece la fructificación.'],
+['Madera muerta','Observa troncos y tocones sin arrancar corteza.','Es un sustrato de hongos lignícolas, como la seta de chopo en madera compatible.','Un mapa forestal no acredita la existencia de madera hospedadora.'],
+['Praderas y arenales','Observa vegetación herbácea, textura y perturbaciones.','La turmera es una planta asociada a la criadilla de tierra.','No excaves ni recolectes sin autorización; la planta no garantiza hongos.'],
+['Tiempo reciente','Considera lluvia previa, viento, heladas y sequía.','La humedad acumulada y la temperatura condicionan la fructificación.','No existe un plazo universal tras la lluvia.'],
+['Visitas sin hallazgos','Anota fecha, duración, hábitat y especies buscadas.','Permite comparar observaciones con predicciones.','No encontrar una especie no demuestra su ausencia.'],
+['Seguridad y conservación','Comprueba permisos, acceso y restricciones; evita alterar el suelo.','Protege el hábitat y reduce riesgos.','No consumas setas identificadas solo mediante fotos o aplicaciones.']
+].map(([title,observe,reason,limit])=>Object.freeze({title,observe,reason,limit}));
+root.VSFieldGuide=Object.freeze(entries);
+})(globalThis);
+
+</script>
+
 </head><body><header><div><h1>🍄 VeraSetas <small>5.0 en desarrollo · Beta 50</small></h1><small>La Vera · Gargüera · Cáceres</small></div><div class="header-actions"><button id="userMenu" title="Información">☰</button></div></header><nav id="tabs"><button data-tab="pred" class="active">Predicción</button><button data-tab="explore">Explora</button><button data-tab="spots">Setales</button><button data-tab="climate">Clima</button><button data-tab="flora">Flora</button><button data-tab="catalog">Catálogo</button></nav><div class="overlay" id="overlay"></div><div id="workspace"><aside id="panel"><div class="row"><h2 id="panelTitle">Predicción</h2><button id="closePanel" type="button" aria-label="Cerrar panel" style="flex:0 0 auto">✕</button></div><div id="panelBody"></div></aside><div id="mapWrap"><div id="map"></div><button class="floating" id="filters" aria-label="Abrir panel" aria-controls="panel">☷</button><button type="button" id="mapOptionsToggle" aria-expanded="false" aria-controls="mapOptions"><span aria-hidden="true">⚙️</span> Opciones del mapa</button><section id="mapOptions" aria-labelledby="mapOptionsToggle" hidden><div class="area-picker"><label for="areaSelect">Zona del mapa</label><select id="areaSelect" aria-label="Ir a zona"><option value="vera">La Vera</option><option value="garguera">Gargüera</option><option value="caceres">Cáceres</option><option value="todo">Toda la zona</option></select></div><div class="legend" id="legend"></div></section><div id="detail" class="hidden"></div><div class="mapbuttons"><button id="locate" title="Mi posición">◎</button><button id="layersBtn" title="Capas base">▧</button><button id="zoomIn" title="Acercar">+</button><button id="zoomOut" title="Alejar">−</button></div><div class="layers hidden" id="layers"><button class="close" id="closeLayers">✕</button><strong>Mapa base</strong><label><input type="radio" name="base" value="light" checked> Claro</label><label><input type="radio" name="base" value="sat"> Satélite</label><label><input type="radio" name="base" value="topo"> Topográfico</label><label><input type="checkbox" id="relief"> Relieve sombreado</label><label><input type="checkbox" id="trailsToggle"> Caminos y senderos OSM</label><button id="detailRefresh" type="button">Actualizar detalle visible</button><small id="detailStatus" class="muted">Acerca el mapa (zoom 12+) y activa caminos. Los datos son parciales.</small></div></div></div><script>
 
 (function(){
