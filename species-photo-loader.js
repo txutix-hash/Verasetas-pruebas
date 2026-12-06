@@ -60,7 +60,7 @@
      cap.textContent='Puedes consultar archivos y créditos en Wikimedia Commons.';
      return;
    }
-   a.href=record.source;photo.src=record.file;photo.hidden=false;
+   a.href=record.source;photo.hidden=false;msg.hidden=true;
    cap.replaceChildren();
    cap.append(document.createTextNode('Imagen orientativa · '+record.license+' · '));
    const link=document.createElement('a');link.href=record.source;link.target='_blank';link.rel='noopener noreferrer';
@@ -69,6 +69,8 @@
      photo.hidden=true;msg.hidden=false;msg.replaceChildren(document.createTextNode('No se pudo cargar. '));
      const l=document.createElement('a');l.href=record.source;l.target='_blank';l.rel='noopener noreferrer';l.textContent='Ver fuente';msg.append(l);
    };
+   photo.onload=()=>{msg.hidden=true;photo.hidden=false;};
+   photo.src=record.file;
  }
  const seen=new WeakSet();
  function scan(){
