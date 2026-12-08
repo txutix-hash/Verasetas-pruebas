@@ -76,8 +76,8 @@ function addUI(card,spot){
   upload.disabled=true;
   try{
    const ids=await dbWrite(spot.vsId,[...file.files]);
-   message.textContent=ids.length+' foto(s) guardadas. Seleccionadas para esta identificación.';
-   const fresh=await photos();renderChoices(fresh.filter(p=>p.spotId===spot.vsId),ids);
+   message.textContent=ids.length+' foto(s) guardadas. Seleccionadas '+Math.min(ids.length,5)+' para esta identificación. Puedes abrir el setal de nuevo para verlas en la galería.';
+   const fresh=await photos();renderChoices(fresh.filter(p=>p.spotId===spot.vsId),ids.slice(0,5));
   }catch(e){message.textContent='No se pudieron guardar las fotos: '+e.message}
   finally{upload.disabled=false;file.value=''}
  };
@@ -103,6 +103,7 @@ function addUI(card,spot){
   const selected=[...chooser.querySelectorAll('input:checked')].map(e=>e.value);
   if(name.length<3){manualStatus.textContent='Escribe el nombre de la especie sugerida.';return;}
   if(!selected.length){manualStatus.textContent='Selecciona las fotografías del mismo ejemplar.';return;}
+  if(selected.length>8){manualStatus.textContent='Selecciona como máximo 8 fotos para una ficha.';return;}
   try{
    const stored=JSON.parse(localStorage.getItem(OBSERVATIONS)||'{}');
    const data=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{};
