@@ -4,6 +4,7 @@
 (()=>{
 'use strict';
 const CONFIG='verasetas_identifier_endpoint_v1';
+const ADMIN_MODE=new URLSearchParams(location.search).has('identificacion_config');
 const RESULT='verasetas_photo_identification_v1';
 const validURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname}catch{return false}};
 function getConfig(){try{return localStorage.getItem(CONFIG)||''}catch{return ''}}
@@ -36,7 +37,7 @@ function dbWrite(spotId,files){
      converted.push({id:'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2),spotId,data,name:f.name,added:new Date().toISOString()});
     }
     const tx=db.transaction('photos','readwrite');
-    tx.oncomplete=()=>{db.close();resolve(converted.length)};
+    tx.oncomplete=()=>{db.close();resolve(converted.map(x=>x.id))};
     tx.onerror=()=>{db.close();reject(tx.error)};
     for(const p of converted)tx.objectStore('photos').put(p);
    }catch(e){db.close();reject(e)}
@@ -82,6 +83,7 @@ function addUI(card,spot){
  root.append(upload,file);
  const chooser=element('div',undefined,'vs-simple-choices');root.append(chooser);
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
+ if(!getConfig()){run.disabled=true;run.textContent='🔎 Identificación automática pendiente';root.append(element('p','Las fotos se guardan correctamente, pero falta conectar el servicio de reconocimiento de setas.','notice'));}
  const message=element('p','','notice');message.setAttribute('role','status');root.append(message);
  const results=element('div',undefined,'vs-simple-results');root.append(results);
  const advanced=document.createElement('details');advanced.className='vs-simple-advanced';
@@ -92,18 +94,18 @@ function addUI(card,spot){
  save.type='button';save.onclick=()=>{
   const value=url.value.trim();
   if(value&&!validURL(value)){message.textContent='La dirección debe ser HTTPS';return;}
-  try{if(value)localStorage.setItem(CONFIG,value);else localStorage.removeItem(CONFIG);message.textContent=value?'Conexión guardada para este navegador.':'Conexión desactivada.'}
+  try{if(value)localStorage.setItem(CONFIG,value);else localStorage.removeItem(CONFIG);message.textContent=value?'Conexión guardada para este navegador.':'Conexión desactivada.';run.disabled=!value;run.textContent=value?'🔎 Identificar especie':'🔎 Identificación automática pendiente'}
   catch(e){message.textContent='No se pudo guardar la conexión: '+e.message}
  };
- advanced.append(url,save);root.append(advanced);
- function renderChoices(records){
+ advanced.append(url,save);if(ADMIN_MODE)root.append(advanced);
+ function renderChoices(records,selectedIds=[]){
   chooser.replaceChildren();
   if(!records.length){chooser.append(element('p','Todavía no hay fotos en este setal.'));return;}
   const title=element('b','Fotos de la misma seta:');chooser.append(title);
   records.forEach((p,i)=>{
    const label=element('label',undefined,'vs-simple-pick');
    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=p.id;
-   checkbox.checked=records.length===1;
+   checkbox.checked=selectedIds.length?selectedIds.includes(p.id):records.length===1;
    const img=document.createElement('img');img.src=p.data;img.alt=p.name||'Fotografía';
    const span=element('span',p.name||'Foto '+(i+1));
    label.append(checkbox,img,span);chooser.append(label);
@@ -127,7 +129,7 @@ function addUI(card,spot){
  }
  run.onclick=async()=>{
   const endpoint=getConfig();
-  if(!endpoint||!validURL(endpoint)){message.textContent='Todavía no hay motor de reconocimiento conectado. Abre «Ajustes de identificación» para configurarlo; no podemos identificar especies solo con los colores.';advanced.open=true;return;}
+  if(!endpoint||!validURL(endpoint)){message.textContent='El reconocimiento automático aún no está activado en VeraSetas. Puedes guardar fotografías, pero la aplicación todavía no puede identificar especies.';return;}
   const selected=[...chooser.querySelectorAll('input:checked')].map(e=>e.value);
   if(!selected.length){message.textContent='Marca al menos una foto de la seta.';return;}
   if(selected.length>5){message.textContent='Selecciona como máximo 5 fotos de la misma seta.';return;}
