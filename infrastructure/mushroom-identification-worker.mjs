@@ -2,7 +2,7 @@
  * VeraSetas mushroom recognition proxy for Cloudflare Workers.
  *
  * Required secrets: MUSHROOM_API_KEY
- * Required vars: MUSHROOM_API_URL (endpoint taken from your Kindwise admin account)
+ * Fixed provider API: https://mushroom.kindwise.com/api/v1/identification
  * Required KV binding: QUOTA (used to prevent unbounded billable usage)
  *
  * Client sends { images: [base64 JPEG], latitude, longitude, language }.
@@ -12,6 +12,7 @@
 const MAX_BODY=6_000_000;
 const MAX_DAILY_TOTAL=30;
 const ORIGIN='https://txutix-hash.github.io';
+const PROVIDER='https://mushroom.kindwise.com/api/v1/identification';
 function reply(data,status=200,origin=ORIGIN){
  return new Response(JSON.stringify(data),{status,headers:{
   'Content-Type':'application/json;charset=utf-8','Cache-Control':'no-store',
@@ -28,9 +29,7 @@ async function request(req,env){
   'Access-Control-Max-Age':'3600'
  }});
  if(req.method!=='POST')return reply({error:'Método no permitido'},405);
- if(!env.MUSHROOM_API_KEY||!env.MUSHROOM_API_URL||!env.QUOTA)return reply({error:'Servidor de identificación sin configurar'},503);
- const url=new URL(env.MUSHROOM_API_URL);
- if(url.protocol!=='https:'||!/(^|\.)kindwise\.com$|(^|\.)mushroom\.id$/.test(url.hostname))return reply({error:'Proveedor no autorizado'},503);
+ if(!env.MUSHROOM_API_KEY||!env.QUOTA)return reply({error:'Servidor de identificación sin configurar'},503);
  const length=Number(req.headers.get('Content-Length')||0);
  if(length>MAX_BODY)return reply({error:'Demasiadas imágenes'},413);
  let payload;try{
@@ -66,7 +65,7 @@ async function request(req,env){
   similar_images:false
  };
  try{
-  const res=await fetch(url.toString(),{
+  const res=await fetch(PROVIDER,{
    method:'POST',headers:{'Content-Type':'application/json','Api-Key':env.MUSHROOM_API_KEY},
    body:JSON.stringify(body),signal:AbortSignal.timeout(18000)
   });
