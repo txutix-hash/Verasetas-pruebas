@@ -1,6 +1,6 @@
 /* VeraSetas: cache only assets present in this repository. Optional assets are never precached. */
 const PREFIX='verasetas-static-'+self.registration.scope+'-';
-const CACHE=PREFIX+'photos-cache-fix-2026-12';
+const CACHE=PREFIX+'seta-selector-v14-20261208';
 const FILES=['index.html','mapa-local.html','photo-library.js','mfe-vera.js','visualGrid.js','data/habitat-criadilla.json','data/mfe_vera.geojson'];
 const URLS=FILES.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil(
