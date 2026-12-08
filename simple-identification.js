@@ -6,6 +6,7 @@
 const CONFIG='verasetas_identifier_endpoint_v1';
 const ADMIN_MODE=new URLSearchParams(location.search).has('identificacion_config');
 const RESULT='verasetas_photo_identification_v1';
+const OBSERVATIONS='verasetas_photo_observations_v1';
 const validURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname}catch{return false}};
 function getConfig(){try{return localStorage.getItem(CONFIG)||''}catch{return ''}}
 function getResult(){try{return JSON.parse(localStorage.getItem(RESULT)||'{}')||{}}catch{return {}}}
@@ -74,9 +75,9 @@ function addUI(card,spot){
   if(!file.files?.length)return;
   upload.disabled=true;
   try{
-   const count=await dbWrite(spot.vsId,[...file.files]);
-   message.textContent=count+' foto(s) guardadas. Si no las ves, vuelve a abrir el setal.';
-   const fresh=await photos();renderChoices(fresh.filter(p=>p.spotId===spot.vsId));
+   const ids=await dbWrite(spot.vsId,[...file.files]);
+   message.textContent=ids.length+' foto(s) guardadas. Seleccionadas para esta identificación.';
+   const fresh=await photos();renderChoices(fresh.filter(p=>p.spotId===spot.vsId),ids);
   }catch(e){message.textContent='No se pudieron guardar las fotos: '+e.message}
   finally{upload.disabled=false;file.value=''}
  };
@@ -90,6 +91,33 @@ function addUI(card,spot){
   demo.href='https://apps.apple.com/es/app/identificar-de-setas-hongos/id1227854971';demo.target='_blank';demo.rel='noopener noreferrer';
   demo.className='vs-identify-demo';root.append(demo);
  }
+ const manual=document.createElement('details');manual.className='vs-manual-candidate';
+ manual.append(element('summary','Guardar especie sugerida en el setal'));
+ const manualHelp=element('p','Después de consultar Champignouf, escribe la especie que te propone. Se guardará como candidata sin confirmar para las fotografías marcadas, nunca como comestible.','notice');
+ const manualInput=document.createElement('input');manualInput.type='text';manualInput.maxLength=120;
+ manualInput.placeholder='Nombre de la especie sugerida';manualInput.autocomplete='off';manualInput.style.width='100%';
+ const manualSave=element('button','Guardar sugerencia en estas fotos');manualSave.type='button';
+ const manualStatus=element('p','','notice');manualStatus.setAttribute('role','status');
+ manualSave.onclick=()=>{
+  const name=manualInput.value.trim();
+  const selected=[...chooser.querySelectorAll('input:checked')].map(e=>e.value);
+  if(name.length<3){manualStatus.textContent='Escribe el nombre de la especie sugerida.';return;}
+  if(!selected.length){manualStatus.textContent='Selecciona las fotografías del mismo ejemplar.';return;}
+  try{
+   const stored=JSON.parse(localStorage.getItem(OBSERVATIONS)||'{}');
+   const data=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{};
+   const stamp=new Date().toISOString();
+   for(const id of selected){
+    const previous=data[id]&&typeof data[id]==='object'?data[id]:{};
+    const previousNotes=String(previous.notes||'');
+    const suffix='Sugerencia introducida manualmente desde Champignouf ('+stamp.slice(0,10)+'); no verificada.';
+    data[id]={...previous,species:name,status:'candidate',expert:'',notes:(previousNotes?previousNotes+'\\n':'')+suffix,updatedAt:stamp};
+   }
+   localStorage.setItem(OBSERVATIONS,JSON.stringify(data));
+   manualStatus.textContent='Guardada como sugerencia sin confirmar en '+selected.length+' foto(s). No determina si la seta es comestible.';
+  }catch(e){manualStatus.textContent='No se pudo guardar la sugerencia: '+e.message;}
+ };
+ manual.append(manualHelp,manualInput,manualSave,manualStatus);root.append(manual);
  const message=element('p','','notice');message.setAttribute('role','status');root.append(message);
  const results=element('div',undefined,'vs-simple-results');root.append(results);
  const advanced=document.createElement('details');advanced.className='vs-simple-advanced';
@@ -164,7 +192,7 @@ function addUI(card,spot){
  photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId));const saved=getResult()[spot.vsId];if(saved?.suggestions?.length)showSuggestions(saved)}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
 }
 function init(){
- const style=document.createElement('style');style.textContent='.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
+ const style=document.createElement('style');style.textContent='.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
  document.head.append(style);
  const root=document.getElementById('panelBody');if(!root)return;
  function enhance(){
