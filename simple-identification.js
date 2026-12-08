@@ -329,7 +329,8 @@ function addUI(card,spot){
   if(!confirm('Se enviarán '+selected.length+' foto(s) y las coordenadas del setal al servicio externo de identificación. ¿Continuar?'))return;
   run.disabled=true;message.textContent='Consultando el servicio de identificación…';
   try{
-   const all=await photos(),chosen=selected.map(id=>all.find(p=>p.id===id&&p.spotId===spot.vsId));
+   const all=await photos(),chosen=selected.map(id=>all.find(p=>p.id===id&&p.spotId===spot.vsId&&belongs(p)));
+   const requestGroup=groupChoice.value;
    if(chosen.some(x=>!x))throw Error('Alguna imagen ya no está disponible.');
    const images=[];for(const p of chosen)images.push(await compress(p.data));
    const lat=Number(spot.lat),longitude=Number(spot.lon);
@@ -340,8 +341,8 @@ function addUI(card,spot){
    if(!response.ok)throw Error('Servicio no disponible ('+response.status+').');
    const result=await response.json();
    if(!Array.isArray(result?.suggestions))throw Error('La respuesta del servicio no tiene el formato esperado.');
-   showSuggestions(result);
-   const stored=getResult();stored[resultKey(spot.vsId,groupChoice.value)]={photoIds:selected,suggestions:result.suggestions.slice(0,5).map(s=>({name:s.name,probability:s.probability})),checkedAt:new Date().toISOString()};
+   if(groupChoice.value===requestGroup)showSuggestions(result);
+   const stored=getResult();stored[resultKey(spot.vsId,requestGroup)]={photoIds:selected,suggestions:result.suggestions.slice(0,5).map(s=>({name:s.name,probability:s.probability})),checkedAt:new Date().toISOString()};
    try{localStorage.setItem(RESULT,JSON.stringify(stored))}catch{}
    message.textContent='Resultado provisional obtenido. No confirma la especie ni su comestibilidad.';
   }catch(e){message.textContent='No se pudo identificar: '+e.message+' Comprueba la conexión al servicio y su configuración.'}
