@@ -21,7 +21,7 @@ const OBSERVATIONS='verasetas_photo_observations_v1';
 const GROUPS='verasetas_specimens_v1';
 function readGroups(){try{const x=JSON.parse(localStorage.getItem(GROUPS)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}}
 function groupsFor(all,id){if(!all[id]||!Array.isArray(all[id].groups))all[id]={groups:[],assignments:{}};if(!all[id].assignments||typeof all[id].assignments!=='object')all[id].assignments={};return all[id]}
-function saveGroups(all){localStorage.setItem(GROUPS,JSON.stringify(all))}
+function saveGroups(all){localStorage.setItem(GROUPS,JSON.stringify(all));document.dispatchEvent(new CustomEvent('vs:groups-updated'))}
 const validURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname}catch{return false}};
 function getConfig(){try{return localStorage.getItem(CONFIG)||''}catch{return ''}}
 function getResult(){try{return JSON.parse(localStorage.getItem(RESULT)||'{}')||{}}catch{return {}}}
@@ -187,6 +187,7 @@ function addUI(card,spot){
    refreshGroups('');results.replaceChildren();await updateChoices();
    message.textContent='Seta y sus fotografías eliminadas. Las otras setas y el setal siguen guardados.';
    // Rebuild private gallery so removed photos do not remain visible.
+   document.dispatchEvent(new CustomEvent('vs:photos-updated',{detail:{spotId:spot.vsId}}));
    photoCard.remove();
    const tab=document.querySelector('[data-tab="spots"]');
    if(tab)tab.click();
@@ -216,6 +217,8 @@ function addUI(card,spot){
    for(const id of ids)storage.assignments[id]={groupId:groupChoice.value,view:'unassigned'};
    try{saveGroups(allGroups)}catch(e){message.textContent='Fotos guardadas, pero no se pudo guardar su agrupación: '+e.message;}
    await updateChoices(ids.slice(0,5));
+   selectDetails.open=true;
+   document.dispatchEvent(new CustomEvent('vs:photos-updated',{detail:{spotId:spot.vsId}}));
   }catch(e){message.textContent='No se pudieron guardar las fotos: '+e.message}
   finally{upload.disabled=false;file.value=''}
  };
@@ -239,7 +242,9 @@ function addUI(card,spot){
   }catch(e){message.textContent='No se pudieron mover las fotos: '+e.message;}
  };
  root.append(assignOld);
- const chooser=element('div',undefined,'vs-simple-choices');root.append(chooser);
+ const selectDetails=document.createElement('details');selectDetails.className='vs-gallery-identify-select';
+ selectDetails.append(element('summary','Seleccionar fotografías para identificar'));
+ const chooser=element('div',undefined,'vs-simple-choices');selectDetails.append(chooser);root.append(selectDetails);
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
  if(!endpoint){
   run.disabled=true;run.textContent='🔎 Identificación automática pendiente';
@@ -298,7 +303,7 @@ function addUI(card,spot){
   records.forEach((p,i)=>{
    const label=element('label',undefined,'vs-simple-pick');
    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=p.id;
-   checkbox.checked=selectedIds.length?selectedIds.includes(p.id):records.length===1;
+   checkbox.checked=selectedIds.length?selectedIds.includes(p.id):(groupChoice.value?i<5:records.length===1);
    const img=document.createElement('img');img.src=p.data;img.alt=p.name||'Fotografía';
    const span=element('span',p.name||'Foto '+(i+1));
    label.append(checkbox,img,span);chooser.append(label);
@@ -349,6 +354,7 @@ function addUI(card,spot){
   finally{run.disabled=false}
  };
  photoCard.insertBefore(root,photoCard.firstChild);
+ document.addEventListener('vs:photos-updated',e=>{if(e.detail?.spotId===spot.vsId)updateChoices()});
  async function showLastResult(){
   const selected=resultKey(spot.vsId,groupChoice.value),saved=getResult()[selected];
   if(!saved?.suggestions?.length||!saved.photoIds?.length)return;
@@ -364,7 +370,7 @@ function addUI(card,spot){
 
 }
 function init(){
- const style=document.createElement('style');style.textContent='.vs-mushroom-simple-groups{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}.vs-mushroom-simple-groups label{width:100%;font-weight:bold}.vs-mushroom-simple-groups select{flex:1;min-width:180px;padding:8px}.vs-mushroom-simple-groups button{padding:9px}.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
+ const style=document.createElement('style');style.textContent='.vs-gallery-identify-select{margin:10px 0}.vs-gallery-identify-select>summary{cursor:pointer;font-weight:bold;padding:9px;border:1px solid #6c9079;border-radius:8px}.vs-mushroom-simple-groups{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}.vs-mushroom-simple-groups label{width:100%;font-weight:bold}.vs-mushroom-simple-groups select{flex:1;min-width:180px;padding:8px}.vs-mushroom-simple-groups button{padding:9px}.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
  document.head.append(style);
  const root=document.getElementById('panelBody');if(!root)return;
  function enhance(){
