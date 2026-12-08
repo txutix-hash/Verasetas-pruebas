@@ -10,6 +10,7 @@
  * DO NOT deploy without a working quota namespace and API key.
  */
 const MAX_BODY=6_000_000;
+const MAX_DAILY_TOTAL=30;
 const ORIGIN='https://txutix-hash.github.io';
 function reply(data,status=200,origin=ORIGIN){
  return new Response(JSON.stringify(data),{status,headers:{
@@ -50,11 +51,13 @@ async function request(req,env){
  const encoder=new TextEncoder();
  const hash=await crypto.subtle.digest('SHA-256',encoder.encode(ip));
  const token=[...new Uint8Array(hash)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');
- const day=new Date().toISOString().slice(0,10),key='id:'+day+':'+token;
+ const day=new Date().toISOString().slice(0,10),key='id:'+day+':'+token,globalKey='all:'+day;
  try{
   const used=Number(await env.QUOTA.get(key)||0);
-  if(used>=10)return reply({error:'Se alcanzó el límite diario de identificaciones'},429);
+  const globalUsed=Number(await env.QUOTA.get(globalKey)||0);
+  if(used>=5||globalUsed>=MAX_DAILY_TOTAL)return reply({error:'Se alcanzó el límite diario de identificaciones'},429);
   await env.QUOTA.put(key,String(used+1),{expirationTtl:172800});
+  await env.QUOTA.put(globalKey,String(globalUsed+1),{expirationTtl:172800});
  }catch{return reply({error:'Limitador no disponible'},503)}
  const body={
   images:payload.images,
