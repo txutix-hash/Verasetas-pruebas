@@ -73,7 +73,7 @@ function details(panel,spotId,photos){
    const cleaned=name.trim().slice(0,65);
    if(!cleaned)return;
    const next=read();const found=getSpotGroups(next,spotId).groups.find(x=>x.id===group.id);
-   if(found){found.name=cleaned;write(next);refresh();}
+   if(found){try{found.name=cleaned;write(next);panel.dataset.version='';refresh();}catch(e){alert('No se pudo renombrar: '+e.message);}}
   };
   line.append(strong,rename);panel.append(line);
  }
@@ -85,11 +85,39 @@ function details(panel,spotId,photos){
   if(!cleaned)return;
   const next=read();const dst=getSpotGroups(next,spotId);
   dst.groups.push({id:'ex-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),name:cleaned,createdAt:new Date().toISOString()});
-  try{write(next);refresh();}catch(e){alert('No se pudo guardar el ejemplar: '+e.message);}
+  try{write(next);panel.dataset.version='';refresh();}catch(e){alert('No se pudo guardar el ejemplar: '+e.message);}
  };
  const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='Exportar grupos';
  exportButton.onclick=()=>exportData({[spotId]:getSpotGroups(read(),spotId)});
- panel.append(create,exportButton);
+ const importButton=document.createElement('button');importButton.type='button';importButton.textContent='Importar grupos';
+ const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;
+ importButton.onclick=()=>file.click();
+ file.onchange=async()=>{
+  try{
+   const selected=file.files?.[0];if(!selected)return;
+   if(selected.size>1000000)throw Error('Archivo demasiado grande.');
+   const raw=JSON.parse(await selected.text());
+   if(raw.type!=='verasetas-specimen-groups'||raw.version!==1)throw Error('No es una copia de grupos de VeraSetas.');
+   const incoming=raw.data?.[spotId];
+   if(!incoming||!Array.isArray(incoming.groups)||!incoming.assignments||typeof incoming.assignments!=='object')throw Error('La copia no contiene grupos de este setal.');
+   if(incoming.groups.length>200||Object.keys(incoming.assignments).length>3000)throw Error('La copia supera los límites previstos.');
+   const validGroups=incoming.groups.filter(g=>g&&typeof g.id==='string'&&g.id.length<100&&typeof g.name==='string'&&g.name.length<100).map(g=>({id:g.id,name:g.name.slice(0,65),createdAt:g.createdAt||null}));
+   const allowedIds=new Set(validGroups.map(g=>g.id));
+   const validPhotoIds=new Set(photos.map(p=>p.id));
+   const assignments={};
+   for(const [id,value] of Object.entries(incoming.assignments)){
+    if(!validPhotoIds.has(id)||!value||!allowedIds.has(value.groupId))continue;
+    assignments[id]={groupId:value.groupId,view:VIEWS.some(v=>v[0]===value.view)?value.view:'unassigned'};
+   }
+   if(!confirm('¿Importar '+validGroups.length+' ejemplares y '+Object.keys(assignments).length+' asignaciones para este setal? Se combinarán con los datos actuales.'))return;
+   const next=read(),dst=getSpotGroups(next,spotId),existing=new Set(dst.groups.map(g=>g.id));
+   for(const g of validGroups)if(!existing.has(g.id))dst.groups.push(g);
+   Object.assign(dst.assignments,assignments);
+   write(next);panel.dataset.version='';refresh();
+  }catch(e){alert('No se pudieron importar los grupos: '+e.message);}
+  finally{file.value='';}
+ };
+ panel.append(create,exportButton,importButton,file);
  const status=document.createElement('p');status.className='notice';status.textContent='Importante: las copias anteriores de fotos no incluyen esta agrupación. Exporta también los grupos para conservarlos.';
  panel.append(status);
 }
@@ -136,7 +164,7 @@ async function refresh(){
    for(const item of gridItems){
     const select=item.querySelector('.vs-specimen-controls select');
     if(!select)continue;
-    const currentValue=select.value;
+    const currentValue=read()[spot.vsId]?.assignments?.[own[gridItems.indexOf(item)]?.id]?.groupId||'';
     const groups=read()[spot.vsId]?.groups||[];
     const oldOptions=[...select.options].map(x=>x.value+':'+x.textContent).join('|');
     const newOptions=[['','Sin asignar'],...groups.map(g=>[g.id,g.name])];
