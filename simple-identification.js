@@ -24,6 +24,7 @@ function dbWrite(spotId,files){
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('verasetas-private-photos-v1',1);
   req.onerror=()=>reject(req.error);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('photos'))req.result.createObjectStore('photos',{keyPath:'id'});};
   req.onsuccess=async()=>{
    const db=req.result;
    try{
@@ -138,7 +139,9 @@ function addUI(card,spot){
    const images=[];for(const p of chosen)images.push(await compress(p.data));
    const lat=Number(spot.lat),longitude=Number(spot.lon);
    const body={images,latitude:Number.isFinite(lat)?lat:null,longitude:Number.isFinite(longitude)?longitude:null,language:'es'};
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),30000);
+   let response;
+   try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})}finally{clearTimeout(timeout)}
    if(!response.ok)throw Error('Servicio no disponible ('+response.status+').');
    const result=await response.json();
    if(!Array.isArray(result?.suggestions))throw Error('La respuesta del servicio no tiene el formato esperado.');
