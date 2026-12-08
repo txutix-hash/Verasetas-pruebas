@@ -201,11 +201,7 @@ function init(){
   [...document.querySelectorAll('#spotList .spot')].forEach((card,i)=>{
    const spot=spots[i];if(!spot?.vsId)return;
    addUI(card,spot);
-   const photoCard=card.querySelector('.vs-photo-card');if(photoCard&&!photoCard.querySelector('.vs-toggle-advanced')){
-    const button=element('button','Mostrar organización avanzada','vs-toggle-advanced');button.type='button';
-    button.onclick=()=>{photoCard.classList.toggle('vs-show-extra');button.textContent=photoCard.classList.contains('vs-show-extra')?'Ocultar organización avanzada':'Mostrar organización avanzada'};
-    photoCard.append(button);
-   }
+
   });
  }
  let scheduled=false;
