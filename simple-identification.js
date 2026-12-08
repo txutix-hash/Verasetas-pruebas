@@ -21,7 +21,7 @@ const OBSERVATIONS='verasetas_photo_observations_v1';
 const GROUPS='verasetas_specimens_v1';
 function readGroups(){try{const x=JSON.parse(localStorage.getItem(GROUPS)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}}
 function groupsFor(all,id){if(!all[id]||!Array.isArray(all[id].groups))all[id]={groups:[],assignments:{}};if(!all[id].assignments||typeof all[id].assignments!=='object')all[id].assignments={};return all[id]}
-function saveGroups(all){localStorage.setItem(GROUPS,JSON.stringify(all))}
+function saveGroups(all){localStorage.setItem(GROUPS,JSON.stringify(all));document.dispatchEvent(new CustomEvent('vs:groups-updated'))}
 const validURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname}catch{return false}};
 function getConfig(){try{return localStorage.getItem(CONFIG)||''}catch{return ''}}
 function getResult(){try{return JSON.parse(localStorage.getItem(RESULT)||'{}')||{}}catch{return {}}}
@@ -187,6 +187,7 @@ function addUI(card,spot){
    refreshGroups('');results.replaceChildren();await updateChoices();
    message.textContent='Seta y sus fotografías eliminadas. Las otras setas y el setal siguen guardados.';
    // Rebuild private gallery so removed photos do not remain visible.
+   document.dispatchEvent(new CustomEvent('vs:photos-updated',{detail:{spotId:spot.vsId}}));
    photoCard.remove();
    const tab=document.querySelector('[data-tab="spots"]');
    if(tab)tab.click();
@@ -216,6 +217,7 @@ function addUI(card,spot){
    for(const id of ids)storage.assignments[id]={groupId:groupChoice.value,view:'unassigned'};
    try{saveGroups(allGroups)}catch(e){message.textContent='Fotos guardadas, pero no se pudo guardar su agrupación: '+e.message;}
    await updateChoices(ids.slice(0,5));
+   document.dispatchEvent(new CustomEvent('vs:photos-updated',{detail:{spotId:spot.vsId}}));
   }catch(e){message.textContent='No se pudieron guardar las fotos: '+e.message}
   finally{upload.disabled=false;file.value=''}
  };
@@ -349,6 +351,7 @@ function addUI(card,spot){
   finally{run.disabled=false}
  };
  photoCard.insertBefore(root,photoCard.firstChild);
+ document.addEventListener('vs:photos-updated',e=>{if(e.detail?.spotId===spot.vsId)updateChoices()});
  async function showLastResult(){
   const selected=resultKey(spot.vsId,groupChoice.value),saved=getResult()[selected];
   if(!saved?.suggestions?.length||!saved.photoIds?.length)return;
