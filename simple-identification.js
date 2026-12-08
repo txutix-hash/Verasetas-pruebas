@@ -85,9 +85,9 @@ function addUI(card,spot){
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
  if(!getConfig()){
   run.disabled=true;run.textContent='🔎 Identificación automática pendiente';
-  root.append(element('p','Ya puedes abrir el identificador de setas. Tendrás que subir allí las fotos; la integración automática con tus setales aún no está activada.','notice'));
-  const demo=element('a','🍄 Abrir identificador de setas');
-  demo.href='https://mushroom.kindwise.com/demo/';demo.target='_blank';demo.rel='noopener noreferrer';
+  root.append(element('p','Puedes abrir la aplicación Champignouf en tu iPad. Tendrás que elegir allí las fotografías por separado; VeraSetas todavía no puede enviárselas automáticamente ni recuperar sus resultados.','notice'));
+  const demo=element('a','🍄 Abrir Champignouf · Identificar setas');
+  demo.href='https://apps.apple.com/es/app/identificar-de-setas-hongos/id1227854971';demo.target='_blank';demo.rel='noopener noreferrer';
   demo.className='vs-identify-demo';root.append(demo);
  }
  const message=element('p','','notice');message.setAttribute('role','status');root.append(message);
