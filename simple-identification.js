@@ -49,6 +49,28 @@ function dbWrite(spotId,files){
   };
  });
 }
+function removePhotoRecords(ids,spotId){
+ if(!ids.length)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('verasetas-private-photos-v1',1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result;
+   let tx;
+   try{
+    tx=db.transaction('photos','readwrite');
+    const store=tx.objectStore('photos');
+    tx.oncomplete=()=>{db.close();resolve()};
+    tx.onabort=()=>{db.close();reject(tx.error||Error('No se pudieron eliminar las fotografías'))};
+    tx.onerror=()=>{};
+    for(const id of ids){
+     const get=store.get(id);
+     get.onsuccess=()=>{if(get.result?.spotId===spotId)store.delete(id)};
+    }
+   }catch(e){db.close();reject(e)}
+  };
+ });
+}
 function compress(data){
  return new Promise((resolve,reject)=>{
   const img=new Image();
@@ -76,7 +98,11 @@ function addUI(card,spot){
  const groupLabel=element('label','Seta del setal');const groupChoice=document.createElement('select');
  groupChoice.setAttribute('aria-label','Seleccionar seta del setal');
  const newMushroom=element('button','+ Añadir otra seta');newMushroom.type='button';
- grouping.append(groupLabel,groupChoice,newMushroom);root.append(grouping);
+ const removeMushroom=element('button','Eliminar seta');removeMushroom.type='button';
+ grouping.append(groupLabel,groupChoice,newMushroom,removeMushroom);root.append(grouping);
+ function updateDeleteButton(){
+  removeMushroom.hidden=!groupChoice.value;
+ }
  function availableGroups(){
   const storage=groupsFor(readGroups(),spot.vsId);
   return storage.groups.filter(g=>g&&typeof g.id==='string'&&typeof g.name==='string');
@@ -89,6 +115,7 @@ function addUI(card,spot){
    const option=document.createElement('option');option.value=id;option.textContent=name;groupChoice.append(option);
   }
   groupChoice.value=groups.some(g=>g.id===current)?current:'';
+  updateDeleteButton();
  }
  newMushroom.onclick=()=>{
   try{
@@ -99,7 +126,62 @@ function addUI(card,spot){
    message.textContent='Nueva seta creada. Sube ahora varias fotos de esta misma seta.';
   }catch(e){message.textContent='No se pudo crear la seta: '+e.message;}
  };
- groupChoice.onchange=()=>{results.replaceChildren();updateChoices()};
+ groupChoice.onchange=()=>{updateDeleteButton();results.replaceChildren();updateChoices()};
+ removeMushroom.onclick=async()=>{
+  const id=groupChoice.value;
+  const before=readGroups(),storage=groupsFor(before,spot.vsId);
+  const selected=storage.groups.find(g=>g.id===id);
+  if(!id||!selected){message.textContent='Selecciona una seta para eliminar.';return;}
+  let assigned;
+  try{
+   const records=await photos();
+   assigned=records.filter(p=>p.spotId===spot.vsId&&storage.assignments[p.id]?.groupId===id).map(p=>p.id);
+  }catch(e){message.textContent='No se pueden revisar las fotos. No se ha eliminado nada: '+e.message;return;}
+  const choice=prompt('Eliminar '+selected.name+' ('+assigned.length+' foto(s)):\n\n1 = Quitar solo esta seta, CONSERVAR fotos\n2 = Borrar esta seta Y SUS FOTOS originales\n\nCancelar = no cambiar nada','1');
+  if(choice===null)return;
+  if(choice.trim()==='1'){
+   if(!confirm('¿Confirmas quitar «'+selected.name+'»? Sus '+assigned.length+' fotos se CONSERVARÁN en «Fotos anteriores».'))return;
+   try{
+    const current=readGroups(),store=groupsFor(current,spot.vsId);
+    if(!store.groups.some(g=>g.id===id))throw Error('La seta ya no existe.');
+    store.groups=store.groups.filter(g=>g.id!==id);
+    for(const [photoId,assignment] of Object.entries(store.assignments)){
+     if(assignment?.groupId===id)delete store.assignments[photoId];
+    }
+    saveGroups(current);refreshGroups('');results.replaceChildren();await updateChoices();
+    message.textContent='Seta eliminada. Sus fotografías se conservan en «Fotos anteriores».';
+   }catch(e){message.textContent='No se pudo quitar la seta: '+e.message}
+   return;
+  }
+  if(choice.trim()!=='2'){message.textContent='Opción no reconocida. No se ha eliminado nada.';return;}
+  if(!confirm('ELIMINACIÓN PERMANENTE: se borrarán las '+assigned.length+' fotografías originales de «'+selected.name+'». No se pueden recuperar desde VeraSetas. ¿Continuar?'))return;
+  if(!confirm('Última confirmación: ¿BORRAR DEFINITIVAMENTE estas fotografías y esta seta?'))return;
+  removeMushroom.disabled=true;
+  try{
+   // Delete exact photo IDs after checking their spot. Never touch other setas.
+   await removePhotoRecords(assigned,spot.vsId);
+   const current=readGroups(),store=groupsFor(current,spot.vsId);
+   store.groups=store.groups.filter(g=>g.id!==id);
+   for(const [photoId,assignment] of Object.entries(store.assignments)){
+    if(assignment?.groupId===id)delete store.assignments[photoId];
+   }
+   saveGroups(current);
+   try{
+    const obs=JSON.parse(localStorage.getItem(OBSERVATIONS)||'{}');
+    if(obs&&typeof obs==='object'&&!Array.isArray(obs)){
+     for(const photoId of assigned)delete obs[photoId];
+     localStorage.setItem(OBSERVATIONS,JSON.stringify(obs));
+    }
+   }catch(e){console.warn('No se pudieron limpiar las fichas antiguas',e)}
+   refreshGroups('');results.replaceChildren();await updateChoices();
+   message.textContent='Seta y sus fotografías eliminadas. Las otras setas y el setal siguen guardados.';
+   // Rebuild private gallery so removed photos do not remain visible.
+   photoCard.remove();
+   const tab=document.querySelector('[data-tab="spots"]');
+   if(tab)tab.click();
+  }catch(e){message.textContent='No se pudo completar la eliminación: '+e.message+'. Reabre el setal y comprueba las fotos antes de repetir.'}
+  finally{removeMushroom.disabled=false}
+ };
  function belongs(p){
   const assigned=groupsFor(readGroups(),spot.vsId).assignments[p.id]?.groupId||'';
   return assigned===groupChoice.value;
