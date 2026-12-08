@@ -6,6 +6,17 @@
 const CONFIG='verasetas_identifier_endpoint_v1';
 const ADMIN_MODE=new URLSearchParams(location.search).has('identificacion_config');
 const RESULT='verasetas_photo_identification_v1';
+const PUBLIC_CONFIG='./identification-config.json';
+let endpoint=getConfig();
+function resultKey(spotId,groupId){return spotId+'::'+(groupId||'legacy');}
+async function loadPublicConfig(){
+ try{
+  const response=await fetch(PUBLIC_CONFIG,{cache:'no-store'});
+  if(!response.ok)return '';
+  const conf=await response.json();
+  return conf?.enabled===true&&validURL(conf.endpoint)?conf.endpoint:'';
+ }catch{return ''}
+}
 const OBSERVATIONS='verasetas_photo_observations_v1';
 const GROUPS='verasetas_specimens_v1';
 function readGroups(){try{const x=JSON.parse(localStorage.getItem(GROUPS)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}}
@@ -75,12 +86,12 @@ function compress(data){
  return new Promise((resolve,reject)=>{
   const img=new Image();
   img.onload=()=>{
-   const scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+   const scale=Math.min(1,960/Math.max(img.naturalWidth,img.naturalHeight));
    const canvas=document.createElement('canvas');
    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-   resolve(canvas.toDataURL('image/jpeg',0.78).split(',')[1]);
+   resolve(canvas.toDataURL('image/jpeg',0.70).split(',')[1]);
   };
   img.onerror=()=>reject(Error('Imagen no válida'));img.src=data;
  });
@@ -122,11 +133,11 @@ function addUI(card,spot){
    const all=readGroups(),dst=groupsFor(all,spot.vsId);
    const id='seta-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
    dst.groups.push({id,name:'Seta '+(dst.groups.length+1),createdAt:new Date().toISOString()});
-   saveGroups(all);refreshGroups(id);results.replaceChildren();updateChoices();
+   saveGroups(all);refreshGroups(id);results.replaceChildren();updateChoices();showLastResult();
    message.textContent='Nueva seta creada. Sube ahora varias fotos de esta misma seta.';
   }catch(e){message.textContent='No se pudo crear la seta: '+e.message;}
  };
- groupChoice.onchange=()=>{updateDeleteButton();results.replaceChildren();updateChoices()};
+ groupChoice.onchange=()=>{updateDeleteButton();results.replaceChildren();updateChoices();showLastResult()};
  removeMushroom.onclick=async()=>{
   const id=groupChoice.value;
   const before=readGroups(),storage=groupsFor(before,spot.vsId);
@@ -230,9 +241,9 @@ function addUI(card,spot){
  root.append(assignOld);
  const chooser=element('div',undefined,'vs-simple-choices');root.append(chooser);
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
- if(!getConfig()){
+ if(!endpoint){
   run.disabled=true;run.textContent='🔎 Identificación automática pendiente';
-  root.append(element('p','Puedes abrir la aplicación Champignouf en tu iPad. Tendrás que elegir allí las fotografías por separado; VeraSetas todavía no puede enviárselas automáticamente ni recuperar sus resultados.','notice'));
+  root.append(element('p','Comprobando si el motor automático está disponible. Si aún no está activado, puedes abrir Champignouf y seleccionar allí tus fotos.','notice vs-identifier-pending'));
   const demo=element('a','🍄 Abrir Champignouf · Identificar setas');
   demo.href='https://apps.apple.com/es/app/identificar-de-setas-hongos/id1227854971';demo.target='_blank';demo.rel='noopener noreferrer';
   demo.className='vs-identify-demo';root.append(demo);
@@ -275,7 +286,7 @@ function addUI(card,spot){
  save.type='button';save.onclick=()=>{
   const value=url.value.trim();
   if(value&&!validURL(value)){message.textContent='La dirección debe ser HTTPS';return;}
-  try{if(value)localStorage.setItem(CONFIG,value);else localStorage.removeItem(CONFIG);message.textContent=value?'Conexión guardada para este navegador.':'Conexión desactivada.';run.disabled=!value;run.textContent=value?'🔎 Identificar especie':'🔎 Identificación automática pendiente'}
+  try{if(value)localStorage.setItem(CONFIG,value);else localStorage.removeItem(CONFIG);message.textContent=value?'Conexión guardada para este navegador.':'Conexión desactivada.';endpoint=value;run.disabled=!value;run.textContent=value?'🔎 Identificar especie':'🔎 Identificación automática pendiente'}
   catch(e){message.textContent='No se pudo guardar la conexión: '+e.message}
  };
  advanced.append(url,save);if(ADMIN_MODE)root.append(advanced);
@@ -310,8 +321,8 @@ function addUI(card,spot){
   results.append(element('p','⚠️ Los resultados pueden ser erróneos, incluso para setas mortales. No consumir basándose en esta identificación.','notice'));
  }
  run.onclick=async()=>{
-  const endpoint=getConfig();
-  if(!endpoint||!validURL(endpoint)){message.textContent='El reconocimiento automático aún no está activado en VeraSetas. Puedes guardar fotografías, pero la aplicación todavía no puede identificar especies.';return;}
+  const configuredEndpoint=endpoint||getConfig();
+  if(!configuredEndpoint||!validURL(configuredEndpoint)){message.textContent='El reconocimiento automático aún no está activado en VeraSetas. Puedes guardar fotografías, pero la aplicación todavía no puede identificar especies.';return;}
   const selected=[...chooser.querySelectorAll('input:checked')].map(e=>e.value);
   if(!selected.length){message.textContent='Marca al menos una foto de la seta.';return;}
   if(selected.length>5){message.textContent='Selecciona como máximo 5 fotos de la misma seta.';return;}
@@ -325,19 +336,31 @@ function addUI(card,spot){
    const body={images,latitude:Number.isFinite(lat)?lat:null,longitude:Number.isFinite(longitude)?longitude:null,language:'es'};
    const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),30000);
    let response;
-   try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})}finally{clearTimeout(timeout)}
+   try{response=await fetch(configuredEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})}finally{clearTimeout(timeout)}
    if(!response.ok)throw Error('Servicio no disponible ('+response.status+').');
    const result=await response.json();
    if(!Array.isArray(result?.suggestions))throw Error('La respuesta del servicio no tiene el formato esperado.');
    showSuggestions(result);
-   const stored=getResult();stored[spot.vsId]={photoIds:selected,suggestions:result.suggestions.slice(0,5).map(s=>({name:s.name,probability:s.probability})),checkedAt:new Date().toISOString()};
+   const stored=getResult();stored[resultKey(spot.vsId,groupChoice.value)]={photoIds:selected,suggestions:result.suggestions.slice(0,5).map(s=>({name:s.name,probability:s.probability})),checkedAt:new Date().toISOString()};
    try{localStorage.setItem(RESULT,JSON.stringify(stored))}catch{}
    message.textContent='Resultado provisional obtenido. No confirma la especie ni su comestibilidad.';
   }catch(e){message.textContent='No se pudo identificar: '+e.message+' Comprueba la conexión al servicio y su configuración.'}
   finally{run.disabled=false}
  };
  photoCard.insertBefore(root,photoCard.firstChild);
- photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId&&belongs(p)));const saved=getResult()[spot.vsId];if(saved?.suggestions?.length&&saved.photoIds?.length&&saved.photoIds.every(id=>all.some(p=>p.id===id&&p.spotId===spot.vsId&&belongs(p))))showSuggestions(saved)}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
+ async function showLastResult(){
+  const selected=resultKey(spot.vsId,groupChoice.value),saved=getResult()[selected];
+  if(!saved?.suggestions?.length||!saved.photoIds?.length)return;
+  try{
+   const all=await photos();
+   if(saved.photoIds.every(id=>all.some(p=>p.id===id&&p.spotId===spot.vsId&&belongs(p))))showSuggestions(saved);
+  }catch{}
+ }
+ photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId&&belongs(p)));showLastResult()}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
+ loadPublicConfig().then(remote=>{
+  if(remote){endpoint=remote;run.disabled=false;run.textContent='🔎 Identificar especie automáticamente';const notice=root.querySelector('.vs-identifier-pending');if(notice)notice.textContent='Reconocimiento disponible. Al pulsar identificar podrás autorizar el envío de fotografías y coordenadas del setal.';const demo=root.querySelector('.vs-identify-demo');if(demo)demo.hidden=true;}
+ }).catch(()=>{});
+
 }
 function init(){
  const style=document.createElement('style');style.textContent='.vs-mushroom-simple-groups{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}.vs-mushroom-simple-groups label{width:100%;font-weight:bold}.vs-mushroom-simple-groups select{flex:1;min-width:180px;padding:8px}.vs-mushroom-simple-groups button{padding:9px}.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
