@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const KEY='verasetas_photo_observations_v1';
-const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return {}}};
+const read=()=>{try{const value=JSON.parse(localStorage.getItem(KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}};
 const save=x=>localStorage.setItem(KEY,JSON.stringify(x));
 function photos(){
  return new Promise((resolve,reject)=>{
