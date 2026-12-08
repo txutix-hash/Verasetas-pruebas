@@ -83,7 +83,13 @@ function addUI(card,spot){
  root.append(upload,file);
  const chooser=element('div',undefined,'vs-simple-choices');root.append(chooser);
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
- if(!getConfig()){run.disabled=true;run.textContent='🔎 Identificación automática pendiente';root.append(element('p','Las fotos se guardan correctamente, pero falta conectar el servicio de reconocimiento de setas.','notice'));}
+ if(!getConfig()){
+  run.disabled=true;run.textContent='🔎 Identificación automática pendiente';
+  root.append(element('p','Las fotos se guardan correctamente. Mientras conectamos el reconocimiento, puedes probarlo manualmente en la web del proveedor. Allí tendrás que volver a subir las imágenes; no se envían automáticamente desde VeraSetas.','notice'));
+  const demo=element('a','Probar Mushroom.id (sitio externo)');
+  demo.href='https://mushroom.kindwise.com/demo/';demo.target='_blank';demo.rel='noopener noreferrer';
+  demo.className='vs-identify-demo';root.append(demo);
+ }
  const message=element('p','','notice');message.setAttribute('role','status');root.append(message);
  const results=element('div',undefined,'vs-simple-results');root.append(results);
  const advanced=document.createElement('details');advanced.className='vs-simple-advanced';
@@ -158,7 +164,7 @@ function addUI(card,spot){
  photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId));const saved=getResult()[spot.vsId];if(saved?.suggestions?.length)showSuggestions(saved)}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
 }
 function init(){
- const style=document.createElement('style');style.textContent='.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
+ const style=document.createElement('style');style.textContent='.vs-identify-demo{display:inline-block;margin:8px 0;color:#e0ecca;text-decoration:underline;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
  document.head.append(style);
  const root=document.getElementById('panelBody');if(!root)return;
  function enhance(){
