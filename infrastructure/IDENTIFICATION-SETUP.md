@@ -30,3 +30,15 @@ Los ejemplos son **solo formato**; no representan una identificación ni precisi
 
 ## Seguridad micológica
 Una sugerencia automática puede confundir especies mortales con comestibles. No usar para decidir consumo; indicar incertidumbre, confusiones y necesidad de revisión humana experta.
+
+## Activación sin ajustes en el iPad
+
+Tras desplegar un servicio HTTPS seguro, actualizar `identification-config.json` con `enabled: true` y `endpoint` igual a la URL pública del intermediario. No incluir ninguna clave privada en este JSON: el fichero es público. VeraSetas lo leerá al abrir el panel de Setales. Si el servicio no está configurado, la opción automática continuará deshabilitada y seguirá disponible Champignouf.
+
+## Comportamiento por seta
+
+Cada grupo del setal obtiene su propio resultado (`spotId::groupId`) para que una identificación de Seta 1 no aparezca en Seta 2. La solicitud envía solo las fotos que el usuario marca en el grupo activo (máximo cinco) y las coordenadas del setal, con aceptación explícita. Los resultados son candidatos y no se usan para certificar comestibilidad.
+
+## Limitación actual
+
+No hay conexión real ni despliegue de Cloudflare Worker ni clave del proveedor configurados en este repositorio. Activar el JSON antes de configurar un intermediario seguro produciría fallos en vez de identificaciones. El Worker es un ejemplo sujeto a validación con documentación vigente de Mushroom.id y pruebas de coste y seguridad antes de publicarlo.
