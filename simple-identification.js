@@ -7,6 +7,10 @@ const CONFIG='verasetas_identifier_endpoint_v1';
 const ADMIN_MODE=new URLSearchParams(location.search).has('identificacion_config');
 const RESULT='verasetas_photo_identification_v1';
 const OBSERVATIONS='verasetas_photo_observations_v1';
+const GROUPS='verasetas_specimens_v1';
+function readGroups(){try{const x=JSON.parse(localStorage.getItem(GROUPS)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}}
+function groupsFor(all,id){if(!all[id]||!Array.isArray(all[id].groups))all[id]={groups:[],assignments:{}};if(!all[id].assignments||typeof all[id].assignments!=='object')all[id].assignments={};return all[id]}
+function saveGroups(all){localStorage.setItem(GROUPS,JSON.stringify(all))}
 const validURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!!u.hostname}catch{return false}};
 function getConfig(){try{return localStorage.getItem(CONFIG)||''}catch{return ''}}
 function getResult(){try{return JSON.parse(localStorage.getItem(RESULT)||'{}')||{}}catch{return {}}}
@@ -68,6 +72,44 @@ function addUI(card,spot){
  const root=element('section',undefined,'vs-simple-identify');
  const heading=element('h3','🍄 Identificar seta');root.append(heading);
  root.append(element('p','Sube varias fotos de la misma seta, marca cuáles corresponden a ella y pulsa Identificar. Se tendrá en cuenta la ubicación guardada del setal.','notice'));
+ const grouping=element('div',undefined,'vs-mushroom-simple-groups');
+ const groupLabel=element('label','Seta del setal');const groupChoice=document.createElement('select');
+ groupChoice.setAttribute('aria-label','Seleccionar seta del setal');
+ const newMushroom=element('button','+ Añadir otra seta');newMushroom.type='button';
+ grouping.append(groupLabel,groupChoice,newMushroom);root.append(grouping);
+ function availableGroups(){
+  const storage=groupsFor(readGroups(),spot.vsId);
+  return storage.groups.filter(g=>g&&typeof g.id==='string'&&typeof g.name==='string');
+ }
+ function refreshGroups(preferred){
+  const current=preferred===undefined?groupChoice.value:preferred;
+  const groups=availableGroups();
+  groupChoice.replaceChildren();
+  for(const [id,name] of [['','Fotos anteriores (sin separar)'],...groups.map(g=>[g.id,g.name])]){
+   const option=document.createElement('option');option.value=id;option.textContent=name;groupChoice.append(option);
+  }
+  groupChoice.value=groups.some(g=>g.id===current)?current:'';
+ }
+ newMushroom.onclick=()=>{
+  try{
+   const all=readGroups(),dst=groupsFor(all,spot.vsId);
+   const id='seta-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+   dst.groups.push({id,name:'Seta '+(dst.groups.length+1),createdAt:new Date().toISOString()});
+   saveGroups(all);refreshGroups(id);updateChoices();
+   message.textContent='Nueva seta creada. Sube ahora varias fotos de esta misma seta.';
+  }catch(e){message.textContent='No se pudo crear la seta: '+e.message;}
+ };
+ groupChoice.onchange=()=>updateChoices();
+ function belongs(p){
+  const assigned=groupsFor(readGroups(),spot.vsId).assignments[p.id]?.groupId||'';
+  return assigned===groupChoice.value;
+ }
+ async function updateChoices(selectedIds=[]){
+  try{const own=(await photos()).filter(p=>p.spotId===spot.vsId&&belongs(p));
+   renderChoices(own,selectedIds);
+  }catch(e){message.textContent='No se pudieron leer las fotos: '+e.message;}
+ }
+ refreshGroups();
  const upload=element('button','📷 Subir fotos de esta seta');upload.type='button';
  const file=document.createElement('input');file.type='file';file.accept='image/*';file.multiple=true;file.hidden=true;
  upload.onclick=()=>file.click();
@@ -77,11 +119,33 @@ function addUI(card,spot){
   try{
    const ids=await dbWrite(spot.vsId,[...file.files]);
    message.textContent=ids.length+' foto(s) guardadas. Seleccionadas '+Math.min(ids.length,5)+' para esta identificación. Puedes abrir el setal de nuevo para verlas en la galería.';
-   const fresh=await photos();renderChoices(fresh.filter(p=>p.spotId===spot.vsId),ids.slice(0,5));
+   const allGroups=readGroups(),storage=groupsFor(allGroups,spot.vsId);
+   for(const id of ids)storage.assignments[id]={groupId:groupChoice.value,view:'unassigned'};
+   try{saveGroups(allGroups)}catch(e){message.textContent='Fotos guardadas, pero no se pudo guardar su agrupación: '+e.message;}
+   await updateChoices(ids.slice(0,5));
   }catch(e){message.textContent='No se pudieron guardar las fotos: '+e.message}
   finally{upload.disabled=false;file.value=''}
  };
  root.append(upload,file);
+ const assignOld=element('button','Incluir fotos seleccionadas en otra seta');assignOld.type='button';assignOld.hidden=true;
+ assignOld.onclick=()=>{
+  const marked=[...chooser.querySelectorAll('input:checked')].map(e=>e.value);
+  const target=availableGroups();
+  if(!marked.length){message.textContent='Selecciona alguna fotografía anterior.';return;}
+  if(!target.length){message.textContent='Primero pulsa «Añadir otra seta».';return;}
+  const options=target.map((g,i)=>(i+1)+' · '+g.name).join('\\n');
+  const answer=prompt('¿A qué seta pertenecen estas '+marked.length+' fotos?\\n'+options,'1');
+  if(answer===null)return;
+  const index=Number(answer)-1;
+  if(!Number.isInteger(index)||!target[index]){message.textContent='Elige un número válido.';return;}
+  try{
+   const all=readGroups(),store=groupsFor(all,spot.vsId);
+   for(const id of marked)store.assignments[id]={groupId:target[index].id,view:store.assignments[id]?.view||'unassigned'};
+   saveGroups(all);refreshGroups(target[index].id);updateChoices(marked.slice(0,5));
+   message.textContent=marked.length+' fotografía(s) asociadas a '+target[index].name+'.';
+  }catch(e){message.textContent='No se pudieron mover las fotos: '+e.message;}
+ };
+ root.append(assignOld);
  const chooser=element('div',undefined,'vs-simple-choices');root.append(chooser);
  const run=element('button','🔎 Identificar especie');run.type='button';run.className='vs-identify-primary';root.append(run);
  if(!getConfig()){
@@ -135,8 +199,9 @@ function addUI(card,spot){
  advanced.append(url,save);if(ADMIN_MODE)root.append(advanced);
  function renderChoices(records,selectedIds=[]){
   chooser.replaceChildren();
+  assignOld.hidden=!!groupChoice.value||!records.length;
   if(!records.length){chooser.append(element('p','Todavía no hay fotos en este setal.'));return;}
-  const title=element('b','Fotos de la misma seta:');chooser.append(title);
+  const title=element('b',groupChoice.value?'Fotos de esta seta:':'Fotos anteriores sin separar:');chooser.append(title);
   records.forEach((p,i)=>{
    const label=element('label',undefined,'vs-simple-pick');
    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=p.id;
@@ -145,7 +210,7 @@ function addUI(card,spot){
    const span=element('span',p.name||'Foto '+(i+1));
    label.append(checkbox,img,span);chooser.append(label);
   });
-  const advice=element('p','Si hay fotos de setas distintas, marca únicamente las de un mismo ejemplar. Máximo 5 imágenes por consulta.','notice');chooser.append(advice);
+  const advice=element('p','Puedes subir varias vistas de esta seta. Para otra seta, pulsa «Añadir otra seta». La identificación automática admite hasta 5 imágenes por consulta.','notice');chooser.append(advice);
  }
  function showSuggestions(data){
   results.replaceChildren();
@@ -190,10 +255,10 @@ function addUI(card,spot){
   finally{run.disabled=false}
  };
  photoCard.insertBefore(root,photoCard.firstChild);
- photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId));const saved=getResult()[spot.vsId];if(saved?.suggestions?.length)showSuggestions(saved)}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
+ photos().then(all=>{renderChoices(all.filter(p=>p.spotId===spot.vsId&&belongs(p)));const saved=getResult()[spot.vsId];if(saved?.suggestions?.length)showSuggestions(saved)}).catch(e=>{message.textContent='No se pudieron leer las fotografías: '+e.message});
 }
 function init(){
- const style=document.createElement('style');style.textContent='.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
+ const style=document.createElement('style');style.textContent='.vs-mushroom-simple-groups{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:12px 0}.vs-mushroom-simple-groups label{width:100%;font-weight:bold}.vs-mushroom-simple-groups select{flex:1;min-width:180px;padding:8px}.vs-mushroom-simple-groups button{padding:9px}.vs-manual-candidate{margin:12px 0;padding:10px;border:1px solid #6c9079;border-radius:10px}.vs-manual-candidate summary{font-weight:bold;cursor:pointer}.vs-manual-candidate button{margin:8px 0}.vs-identify-demo{display:block;text-align:center;margin:10px 0;padding:13px;border-radius:10px;background:#357657;color:#fff;text-decoration:none;font-size:17px;font-weight:bold}.vs-simple-identify{padding:12px;margin-bottom:12px;border:2px solid #68a789;border-radius:12px;background:#102e24}.vs-simple-identify h3{margin:0 0 8px}.vs-simple-identify .vs-identify-primary{font-size:17px;font-weight:bold;width:100%;margin:12px 0;background:#387957}.vs-simple-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.vs-simple-choices>b,.vs-simple-choices>p{width:100%}.vs-simple-pick{display:flex;align-items:center;gap:5px;max-width:145px;flex-direction:column;border:1px solid #6c9079;padding:5px;border-radius:8px;overflow-wrap:anywhere}.vs-simple-pick img{width:100%;height:100px;object-fit:cover}.vs-simple-advanced{margin:8px 0}.vs-simple-suggestion{margin:6px 0;padding:7px;border:1px solid #6c9079}.vs-photo-card>.vs-specimen-panel,.vs-photo-card>.vs-joint-report{display:none}.vs-photo-card>.vs-simple-advanced-open .vs-specimen-panel{display:block}.vs-photo-card.vs-show-extra>.vs-specimen-panel,.vs-photo-card.vs-show-extra>.vs-joint-report{display:block}';
  document.head.append(style);
  const root=document.getElementById('panelBody');if(!root)return;
  function enhance(){
