@@ -12,7 +12,7 @@ La aplicación está alojada en GitHub Pages (sitio estático). **No puede guard
 ## Para activar realmente el reconocimiento
 1. Elegir un proveedor especializado y comprobar su contrato y documentación actuales: precios, condiciones de tratamiento de imágenes, autenticación, ruta HTTPS y formato de entrada/salida. **El Worker es un punto de partida, no una integración validada con el proveedor.**
 2. Configurar el secreto `MUSHROOM_API_KEY` en la infraestructura, nunca en GitHub ni en el HTML.
-3. Configurar `MUSHROOM_API_URL` con el endpoint válido y `QUOTA` como binding KV de Cloudflare Workers.
+3. El endpoint oficial de Mushroom.id ya está fijado en el Worker (`https://mushroom.kindwise.com/api/v1/identification`). Configurar `QUOTA` como binding KV de Cloudflare Workers.
 4. Implementar un límite de gasto real y control antiabuso antes de desplegar para uso público. El ejemplo usa KV para cuotas aproximadas, **no es transaccional**; para gastos reales deben usarse Durable Objects o un limitador atómico y un presupuesto en el proveedor. CORS por sí solo no autentica clientes.
 5. Desplegar el Worker y registrar su URL HTTPS en los ajustes de VeraSetas. Probar primero con fotografías de test y revisar calidad en Safari/iPad.
 6. Confirmar autorización para compartir fotografías y coordenadas, comprobar reglas de privacidad y política de eliminación del proveedor.
@@ -42,3 +42,12 @@ Cada grupo del setal obtiene su propio resultado (`spotId::groupId`) para que un
 ## Limitación actual
 
 No hay conexión real ni despliegue de Cloudflare Worker ni clave del proveedor configurados en este repositorio. Activar el JSON antes de configurar un intermediario seguro produciría fallos en vez de identificaciones. El Worker es un ejemplo sujeto a validación con documentación vigente de Mushroom.id y pruebas de coste y seguridad antes de publicarlo.
+
+## Paso de activación que requiere el titular de la cuenta
+
+1. Crear la cuenta de API en https://admin.kindwise.com/signup y elegir **Mushroom.id** (no la demo ni Plant.id). El proveedor indica créditos de prueba y cobra/consume créditos por identificación; revisar precios y condiciones vigentes.
+2. Generar la API key privada de Mushroom.id en su panel. **No pegarla en GitHub ni en un chat.** Se guarda exclusivamente como secreto `MUSHROOM_API_KEY` del servidor privado.
+3. Implementar control de acceso y presupuesto real antes de exponer el Worker. La cuota KV actual NO es una garantía contra uso malicioso, porque KV no es atómico. La comparación de `Origin` tampoco constituye autenticación. No desplegar públicamente hasta resolverlo.
+4. Desplegar servidor, probar llamadas y conectar su dirección al fichero público `identification-config.json`; solo entonces poner `enabled:true`.
+
+La integración no se activa con la simple creación de una clave; hace falta el servidor protegido.
