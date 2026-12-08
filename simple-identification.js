@@ -137,9 +137,10 @@ function addUI(card,spot){
    const records=await photos();
    assigned=records.filter(p=>p.spotId===spot.vsId&&storage.assignments[p.id]?.groupId===id).map(p=>p.id);
   }catch(e){message.textContent='No se pueden revisar las fotos. No se ha eliminado nada: '+e.message;return;}
-  const options='Eliminar «'+selected.name+'» ('+assigned.length+' foto(s)).\\n\\nAceptar = conservar las fotos en «Fotos anteriores».\\nCancelar = elegir si borrar también sus fotos.';
-  if(confirm(options)){
-   if(!confirm('¿Confirmas eliminar solo «'+selected.name+'» y CONSERVAR sus '+assigned.length+' fotos?'))return;
+  const choice=prompt('Eliminar '+selected.name+' ('+assigned.length+' foto(s)):\n\n1 = Quitar solo esta seta, CONSERVAR fotos\n2 = Borrar esta seta Y SUS FOTOS originales\n\nCancelar = no cambiar nada','1');
+  if(choice===null)return;
+  if(choice.trim()==='1'){
+   if(!confirm('¿Confirmas quitar «'+selected.name+'»? Sus '+assigned.length+' fotos se CONSERVARÁN en «Fotos anteriores».'))return;
    try{
     const current=readGroups(),store=groupsFor(current,spot.vsId);
     if(!store.groups.some(g=>g.id===id))throw Error('La seta ya no existe.');
@@ -152,8 +153,9 @@ function addUI(card,spot){
    }catch(e){message.textContent='No se pudo quitar la seta: '+e.message}
    return;
   }
-  if(!confirm('¿Quieres ELIMINAR TAMBIÉN definitivamente las '+assigned.length+' fotografías de «'+selected.name+'»?\\n\\nCancelar = no borrar nada.'))return;
-  if(!confirm('Última confirmación: se borrarán las '+assigned.length+' fotografías originales de esta seta. No se pueden recuperar desde VeraSetas. ¿Continuar?'))return;
+  if(choice.trim()!=='2'){message.textContent='Opción no reconocida. No se ha eliminado nada.';return;}
+  if(!confirm('ELIMINACIÓN PERMANENTE: se borrarán las '+assigned.length+' fotografías originales de «'+selected.name+'». No se pueden recuperar desde VeraSetas. ¿Continuar?'))return;
+  if(!confirm('Última confirmación: ¿BORRAR DEFINITIVAMENTE estas fotografías y esta seta?'))return;
   removeMushroom.disabled=true;
   try{
    // Delete exact photo IDs after checking their spot. Never touch other setas.
